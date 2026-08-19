@@ -3,9 +3,18 @@ import { renderGemSVG } from '../gemRenderer.js';
 import { S } from '../strings.js';
 import { state } from '../storage.js';
 import { sfx } from '../audio.js';
+import { mountGem3D } from './gem3d.js';
 
 const el = () => document.getElementById('collection-overlay');
 const admireEl = () => document.getElementById('admire');
+
+let gem3dHandle = null;
+
+function closeAdmire() {
+    if (gem3dHandle) { gem3dHandle.dispose(); gem3dHandle = null; }
+    admireEl().classList.remove('open');
+    admireEl().innerHTML = '';
+}
 
 export function openCollection(onClose) {
     render(onClose);
@@ -16,7 +25,7 @@ export function openCollection(onClose) {
 function closeCollection(onClose) {
     el().classList.remove('open');
     el().innerHTML = '';
-    admireEl().classList.remove('open');
+    closeAdmire();
     if (onClose) onClose();
 }
 
@@ -62,16 +71,19 @@ function render(onClose) {
 function openAdmire(gem) {
     sfx.tap();
     const a = admireEl();
+    // SVG'en vises med det samme; 3D-stenen tager over, når three.js er klar.
     a.innerHTML = `
-        ${renderGemSVG(gem, 320)}
+        <div class="gem3d">${renderGemSVG(gem, 320)}</div>
         <div class="gem-name">${gem.name}</div>
         <span class="rarity r-${gem.rarity}">${S.rarities[gem.rarity]}</span>
         <div class="gem-fact">${gem.fact}</div>
+        <div class="drag-hint">${S.dragToSpin}</div>
         <button class="ov-back" data-close="1">‹ ${S.back}</button>
     `;
     a.classList.add('open');
-    a.querySelector('[data-close]').onclick = () => {
-        a.classList.remove('open');
-        a.innerHTML = '';
-    };
+    const mount = a.querySelector('.gem3d');
+    mountGem3D(mount, gem)
+        .then(handle => { gem3dHandle = handle; })
+        .catch(() => { /* ingen WebGL eller CDN nede: SVG'en bliver stående */ });
+    a.querySelector('[data-close]').onclick = closeAdmire;
 }

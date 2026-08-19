@@ -28,6 +28,7 @@ export const S = {
     start: 'Start',
     switchPlayer: 'Skift spiller',
     gemsShort: 'ædelsten',
+    dragToSpin: 'Træk i stenen for at dreje den 💫',
     newGem: 'Ny ædelsten!',
     emptyCollection: 'Løs regnestykker og køb din første ædelsten!',
     shopSub: 'Brug dine point på ægte ædelsten til din samling',

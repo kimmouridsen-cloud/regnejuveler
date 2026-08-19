@@ -253,6 +253,21 @@
             animation: gem-float 5s ease-in-out infinite;
             filter: drop-shadow(0 0 26px rgba(255,255,255,0.28));
         }
+        /* 3D-visning af stenen (SVG'en er pladsholder, indtil WebGL er klar) */
+        #admire .gem3d {
+            width: min(78vw, 340px);
+            height: min(78vw, 340px);
+            touch-action: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #admire .gem3d .gem-svg { width: 88%; height: 88%; }
+        #admire .gem3d canvas {
+            filter: drop-shadow(0 0 26px rgba(255,255,255,0.28));
+            cursor: grab;
+        }
+        #admire .drag-hint { font-size: 13px; color: #9aa3c7; margin-top: -6px; }
         #admire .gem-name { font-size: 28px; }
         #admire .gem-fact { font-size: 15px; color: #b8c0e0; max-width: 320px; min-height: 0; }
 
@@ -277,6 +292,14 @@
     <div id="collection-overlay" class="overlay"></div>
     <div id="profile-overlay" class="overlay"></div>
     <div id="admire"></div>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+        }
+    }
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
     <script type="module" src="js/main.js"></script>
 </body>
