@@ -45,8 +45,11 @@ export class FocusScene extends Phaser.Scene {
             fontFamily: 'Arial, sans-serif', fontSize: '14px', color: '#9aa3c7',
         }).setOrigin(0.5);
 
+        // Matematikken centreres lodret mellem topbjælken og tastaturet.
+        const mid = this.mathMidY();
+
         // Selve regnestykket (på én linje). Skaleres ned hvis det er for bredt.
-        this.problemText = this.add.text(w / 2, h * 0.24, `${this.problem.operands.join(' + ')} = ?`, {
+        this.problemText = this.add.text(w / 2, mid - 55, `${this.problem.operands.join(' + ')} = ?`, {
             fontFamily: 'Arial, sans-serif', fontSize: '42px', fontStyle: 'bold', color: '#ffffff',
         }).setOrigin(0.5);
         if (this.problemText.width > w - 20) {
@@ -54,14 +57,14 @@ export class FocusScene extends Phaser.Scene {
         }
 
         // Indtastet svar (på én linje).
-        this.answerText = this.add.text(w / 2, h * 0.345, '', {
+        this.answerText = this.add.text(w / 2, mid + 40, '', {
             fontFamily: 'Arial, sans-serif', fontSize: '40px', fontStyle: 'bold',
             color: '#8be9fd',
         }).setOrigin(0.5);
         this.updateAnswerText();
 
-        // Feedback ("Rigtigt!" / "Forkert").
-        this.feedbackText = this.add.text(w / 2, h * 0.435, '', {
+        // Feedback ("Rigtigt!" / "Forkert") lige over tastaturet.
+        this.feedbackText = this.add.text(w / 2, this.keypadTopY() - 34, '', {
             fontFamily: 'Arial, sans-serif', fontSize: '24px', fontStyle: 'bold', color: '#ff6b6b',
         }).setOrigin(0.5);
 
@@ -94,6 +97,19 @@ export class FocusScene extends Phaser.Scene {
         };
         window.addEventListener('keydown', this.keyHandler);
         this.events.once('shutdown', () => window.removeEventListener('keydown', this.keyHandler));
+    }
+
+    // Overkant af tastaturet (samme regnestykke som i buildKeypad).
+    keypadTopY() {
+        const { height: h } = this.scale;
+        const btnH = Math.min(64, h * 0.085);
+        return h - (btnH * 4 + 10 * 3) - 24;
+    }
+
+    // Midtpunktet af det ledige felt mellem topbjælken og tastaturet.
+    mathMidY() {
+        const { height: h } = this.scale;
+        return (h * 0.20 + this.keypadTopY()) / 2;
     }
 
     // ---------- Klassisk opstilling ----------
@@ -137,10 +153,16 @@ export class FocusScene extends Phaser.Scene {
         const x0 = (w - totalW) / 2;
         const colX = (c) => x0 + c * (cellW + gap) + cellW / 2;
 
-        const yCarry = h * (compact ? 0.165 : 0.185);
-        const yRow = (i) => yCarry + (compact ? 38 : 44) + i * rowGap;
-        const yLine = yRow(ops.length - 1) + rowGap * 0.7;
-        const yAns = yLine + this.boxH / 2 + 16;
+        // Centrér hele opstillingen lodret i feltet over tastaturet.
+        const rowStart = compact ? 38 : 44;
+        const lineOff = rowStart + (ops.length - 1) * rowGap + rowGap * 0.7;
+        const ansOff = lineOff + this.boxH / 2 + 16;
+        const carryHalf = 16;
+        const totalH = ansOff + this.boxH / 2 + carryHalf;
+        const yCarry = this.mathMidY() - totalH / 2 + carryHalf;
+        const yRow = (i) => yCarry + rowStart + i * rowGap;
+        const yLine = yCarry + lineOff;
+        const yAns = yCarry + ansOff;
 
         const objs = [];
         this.answerBoxes = [];
@@ -153,8 +175,10 @@ export class FocusScene extends Phaser.Scene {
             color: '#ffffff',
         };
 
-        // Plustegn ud for det nederste tal.
-        objs.push(this.add.text(x0 - 26, yRow(ops.length - 1), '+', { ...digitStyle, color: '#9aa3c7' }).setOrigin(0.5));
+        // Plustegn ud for hvert tal der lægges til (alle rækker undtagen den første).
+        for (let i = 1; i < ops.length; i++) {
+            objs.push(this.add.text(x0 - 26, yRow(i), '+', { ...digitStyle, color: '#9aa3c7' }).setOrigin(0.5));
+        }
 
         const select = (type, p) => {
             if (this.finished) return;
