@@ -66,9 +66,10 @@ export class FocusScene extends Phaser.Scene {
         }).setOrigin(0.5);
 
         // Knap der skifter mellem én linje og klassisk opstilling.
-        this.arrangeBtn = makeButton(this, w / 2, h * 0.51, 150, 42, `📝 ${S.arrange}`, () => {
+        // Ligger øverst på linje med Tilbage-knappen for at spare plads i midten.
+        this.arrangeBtn = makeButton(this, w - 84, 40, 148, 42, `📝 ${S.arrange}`, () => {
             this.toggleColumnMode();
-        }, { fontSize: 16, fill: 0x1d3f76, fillDown: 0x4aa8ff });
+        }, { fontSize: 15, fill: 0x1d3f76, fillDown: 0x4aa8ff });
 
         this.buildKeypad();
 
