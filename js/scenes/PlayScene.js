@@ -8,12 +8,19 @@ import { openCollection } from '../ui/collection.js';
 
 const BUBBLE_COUNT = 6;
 const HUD_H = 64;
+const ROUND_SECONDS = 120;
 
 export class PlayScene extends Phaser.Scene {
     constructor() { super('Play'); }
 
     create() {
         this.bubbles = [];
+        // Runden måles i "vægur"-tid, så uret også løber, mens man regner.
+        this.roundStart = Date.now();
+        this.roundPoints = 0;
+        this.roundSolved = 0;
+        this.roundOver = false;
+        this.shownSeconds = -1;
         addStarField(this, 40);
         ensureSparkTexture(this);
         this.createOrbTextures();
@@ -68,6 +75,10 @@ export class PlayScene extends Phaser.Scene {
         this.pointsText = this.add.text(12, HUD_H / 2, '', {
             fontFamily: 'Arial, sans-serif', fontSize: '19px', fontStyle: 'bold', color: '#ffd75e',
         }).setOrigin(0, 0.5).setDepth(11);
+        this.timerText = this.add.text(w / 2, HUD_H + 22, '', {
+            fontFamily: 'Arial, sans-serif', fontSize: '22px', fontStyle: 'bold',
+            color: '#f0eef8', stroke: '#10142e', strokeThickness: 4,
+        }).setOrigin(0.5).setDepth(11);
         this.refreshHUD();
 
         const openOverlay = (fn) => {
@@ -86,11 +97,31 @@ export class PlayScene extends Phaser.Scene {
         this.menuBtn.setPosition(w - 28, HUD_H / 2);
         this.collBtn.setPosition(w - 98, HUD_H / 2);
         this.shopBtn.setPosition(w - 180, HUD_H / 2);
+        if (this.timerText) this.timerText.setPosition(w / 2, HUD_H + 22);
     }
 
     refreshHUD() {
         const name = currentProfile();
         this.pointsText.setText(name ? `💎 ${state.points} · ${name}` : `💎 ${state.points}`);
+        // Klem teksten, så den ikke rammer Butik-knappen ved lange navne.
+        this.pointsText.setScale(1);
+        const maxW = this.scale.width - 236;
+        if (this.pointsText.width > maxW) this.pointsText.setScale(maxW / this.pointsText.width);
+    }
+
+    roundRemaining() {
+        return ROUND_SECONDS - (Date.now() - this.roundStart) / 1000;
+    }
+
+    updateTimer() {
+        const secs = Math.max(0, Math.ceil(this.roundRemaining()));
+        if (secs === this.shownSeconds) return;
+        this.shownSeconds = secs;
+        const m = Math.floor(secs / 60);
+        const s = String(secs % 60).padStart(2, '0');
+        this.timerText.setText(`⏱ ${m}:${s}`);
+        this.timerText.setColor(secs <= 10 ? '#ff6b6b' : '#f0eef8');
+        if (secs <= 10 && secs > 0) sfx.tick();
     }
 
     onResize() {
@@ -165,7 +196,7 @@ export class PlayScene extends Phaser.Scene {
     }
 
     focusBubble(bubble) {
-        if (this.focusedBubble) return;
+        if (this.focusedBubble || this.roundOver) return;
         this.focusedBubble = bubble;
         sfx.tap();
         this.scene.pause();
@@ -176,11 +207,51 @@ export class PlayScene extends Phaser.Scene {
         const bubble = this.focusedBubble;
         this.focusedBubble = null;
         if (!bubble) return;
+        this.roundPoints += result.prize;
+        if (result.solved) this.roundSolved++;
         this.refreshHUD();
         this.popBubble(bubble, result.solved);
+        // Løb tiden ud, mens man regnede, slutter runden når man er færdig med stykket.
+        if (this.roundRemaining() <= 0) {
+            this.endRound();
+            return;
+        }
         this.time.delayedCall(800, () => {
-            if (this.scene.isActive()) this.spawnBubble();
+            if (this.scene.isActive() && !this.roundOver) this.spawnBubble();
         });
+    }
+
+    endRound() {
+        if (this.roundOver) return;
+        this.roundOver = true;
+        this.updateTimer();
+        sfx.pop();
+
+        for (const b of this.bubbles) {
+            b.sprite.disableInteractive();
+            if (b.sprite.body) b.sprite.body.setVelocity(0, 0);
+        }
+
+        const { width: w, height: h } = this.scale;
+        this.add.rectangle(w / 2, h / 2, w * 2, h * 2, 0x0a0e1f, 0.85).setDepth(20).setInteractive();
+        this.add.text(w / 2, h * 0.30, `⏱ ${S.timeUp}`, {
+            fontFamily: 'Arial, sans-serif', fontSize: '32px', fontStyle: 'bold',
+            color: '#ffd75e', stroke: '#4a3200', strokeThickness: 4,
+        }).setOrigin(0.5).setDepth(21);
+        this.add.text(w / 2, h * 0.41, `+${this.roundPoints} ${S.roundEarned}`, {
+            fontFamily: 'Arial, sans-serif', fontSize: '30px', fontStyle: 'bold', color: '#3ecf8e',
+        }).setOrigin(0.5).setDepth(21);
+        this.add.text(w / 2, h * 0.475, `${this.roundSolved} ${S.solvedCount}`, {
+            fontFamily: 'Arial, sans-serif', fontSize: '17px', color: '#9aa3c7',
+        }).setOrigin(0.5).setDepth(21);
+
+        const bw = Math.min(w * 0.62, 260);
+        makeButton(this, w / 2, h * 0.58, bw, 58, S.playAgain, () => {
+            this.scene.restart();
+        }, { fill: 0xf5b940, fillDown: 0xffe27a, textColor: '#10142e', fontSize: 22 }).setDepth(21);
+        makeButton(this, w / 2, h * 0.68, bw, 50, S.menuBtn, () => {
+            this.scene.start('Menu');
+        }).setDepth(21);
     }
 
     popBubble(bubble, solved) {
@@ -215,6 +286,10 @@ export class PlayScene extends Phaser.Scene {
             const d = b.sprite.displayWidth;
             b.label.setPosition(b.sprite.x, b.sprite.y - d * 0.06);
             b.sub.setPosition(b.sprite.x, b.sprite.y + d * 0.26);
+        }
+        if (!this.roundOver) {
+            this.updateTimer();
+            if (this.roundRemaining() <= 0 && !this.focusedBubble) this.endRound();
         }
     }
 }

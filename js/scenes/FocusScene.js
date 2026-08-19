@@ -17,6 +17,7 @@ export class FocusScene extends Phaser.Scene {
         this.finished = false;
         this.columnMode = false;
         this.colObjects = null;
+        this.usedArrange = false; // 'Stil op' brugt → ingen hovedregnings-bonus
     }
 
     currentPrize() {
@@ -38,6 +39,11 @@ export class FocusScene extends Phaser.Scene {
             color: '#ffd75e', stroke: '#4a3200', strokeThickness: 4,
         }).setOrigin(0.5);
         this.updatePrizeText();
+
+        // Bonus-hint: svar uden opstilling giver dobbelt point.
+        this.hintText = this.add.text(w / 2, h * 0.165, S.mentalHint, {
+            fontFamily: 'Arial, sans-serif', fontSize: '14px', color: '#9aa3c7',
+        }).setOrigin(0.5);
 
         // Selve regnestykket (på én linje). Skaleres ned hvis det er for bredt.
         this.problemText = this.add.text(w / 2, h * 0.24, `${this.problem.operands.join(' + ')} = ?`, {
@@ -94,6 +100,10 @@ export class FocusScene extends Phaser.Scene {
     toggleColumnMode() {
         if (this.finished) return;
         this.columnMode = !this.columnMode;
+        if (this.columnMode && !this.usedArrange) {
+            this.usedArrange = true;
+            this.hintText.setVisible(false);
+        }
         this.inputStr = '';
         this.problemText.setVisible(!this.columnMode);
         this.answerText.setVisible(!this.columnMode);
@@ -341,7 +351,9 @@ export class FocusScene extends Phaser.Scene {
     onCorrect() {
         this.finished = true;
         this.decayTimer.remove();
-        const prize = this.currentPrize();
+        // Hovedregning (uden 'Stil op') belønnes med dobbelt point.
+        const mult = this.usedArrange ? 1 : 2;
+        const prize = this.currentPrize() * mult;
 
         state.points += prize;
         state.stats.solved++;
@@ -353,7 +365,7 @@ export class FocusScene extends Phaser.Scene {
         sfx.correct();
         const { width: w, height: h } = this.scale;
         this.feedbackText
-            .setText(`${S.correct} +${prize} ${S.points}`)
+            .setText(`${S.correct} +${prize} ${S.points}${mult === 2 ? ' 🧠×2' : ''}`)
             .setColor('#3ecf8e')
             .setAlpha(1)
             .setScale(0.5);
