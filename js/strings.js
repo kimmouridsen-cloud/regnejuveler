@@ -15,6 +15,8 @@ export const S = {
     wrong: 'Forkert – prøv igen!',
     ok: 'OK',
     clear: '⌫',
+    arrange: 'Stil op',
+    inlineMode: 'Én linje',
     newGem: 'Ny ædelsten!',
     emptyCollection: 'Løs regnestykker og køb din første ædelsten!',
     shopSub: 'Brug dine point på ægte ædelsten til din samling',

@@ -15,6 +15,8 @@ export class FocusScene extends Phaser.Scene {
         this.penalty = 0;
         this.inputStr = '';
         this.finished = false;
+        this.columnMode = false;
+        this.colObjects = null;
     }
 
     currentPrize() {
@@ -31,18 +33,18 @@ export class FocusScene extends Phaser.Scene {
         makeButton(this, 56, 40, 92, 42, `‹ ${S.back}`, () => this.abandon(), { fontSize: 15 });
 
         // Præmie, der tæller ned.
-        this.prizeText = this.add.text(w / 2, h * 0.13, '', {
+        this.prizeText = this.add.text(w / 2, h * 0.115, '', {
             fontFamily: 'Arial, sans-serif', fontSize: '34px', fontStyle: 'bold',
             color: '#ffd75e', stroke: '#4a3200', strokeThickness: 4,
         }).setOrigin(0.5);
         this.updatePrizeText();
 
-        // Selve regnestykket.
+        // Selve regnestykket (på én linje).
         this.problemText = this.add.text(w / 2, h * 0.24, `${this.problem.a} + ${this.problem.b} = ?`, {
             fontFamily: 'Arial, sans-serif', fontSize: '42px', fontStyle: 'bold', color: '#ffffff',
         }).setOrigin(0.5);
 
-        // Indtastet svar.
+        // Indtastet svar (på én linje).
         this.answerText = this.add.text(w / 2, h * 0.345, '', {
             fontFamily: 'Arial, sans-serif', fontSize: '40px', fontStyle: 'bold',
             color: '#8be9fd',
@@ -53,6 +55,11 @@ export class FocusScene extends Phaser.Scene {
         this.feedbackText = this.add.text(w / 2, h * 0.435, '', {
             fontFamily: 'Arial, sans-serif', fontSize: '24px', fontStyle: 'bold', color: '#ff6b6b',
         }).setOrigin(0.5);
+
+        // Knap der skifter mellem én linje og klassisk opstilling.
+        this.arrangeBtn = makeButton(this, w / 2, h * 0.51, 150, 42, `📝 ${S.arrange}`, () => {
+            this.toggleColumnMode();
+        }, { fontSize: 16, fill: 0x1d3f76, fillDown: 0x4aa8ff });
 
         this.buildKeypad();
 
@@ -77,6 +84,191 @@ export class FocusScene extends Phaser.Scene {
         };
         window.addEventListener('keydown', this.keyHandler);
         this.events.once('shutdown', () => window.removeEventListener('keydown', this.keyHandler));
+    }
+
+    // ---------- Klassisk opstilling ----------
+
+    toggleColumnMode() {
+        if (this.finished) return;
+        this.columnMode = !this.columnMode;
+        this.inputStr = '';
+        this.problemText.setVisible(!this.columnMode);
+        this.answerText.setVisible(!this.columnMode);
+        this.arrangeBtn.labelText.setText(this.columnMode ? `➖ ${S.inlineMode}` : `📝 ${S.arrange}`);
+        if (this.columnMode) {
+            this.buildColumnView();
+        } else {
+            this.destroyColumnView();
+            this.updateAnswerText();
+        }
+    }
+
+    buildColumnView() {
+        const { width: w, height: h } = this.scale;
+        const aStr = String(this.problem.a);
+        const bStr = String(this.problem.b);
+        // Én ekstra kolonne til venstre: summen kan få et ciffer mere.
+        const nCols = Math.max(aStr.length, bStr.length) + 1;
+        this.nCols = nCols;
+        this.colDigits = new Array(nCols).fill(null); // index = plads fra højre (0 = enere)
+        this.carryOn = new Array(nCols).fill(false);
+
+        const cellW = Math.min(54, (w - 80) / nCols);
+        const gap = 6;
+        const totalW = nCols * cellW + (nCols - 1) * gap;
+        const x0 = (w - totalW) / 2;
+        const colX = (c) => x0 + c * (cellW + gap) + cellW / 2;
+
+        const yCarry = h * 0.185;
+        const yA = yCarry + 44;
+        const yB = yA + 46;
+        const yLine = yB + 32;
+        const yAns = yLine + 34;
+
+        const objs = [];
+        this.answerBoxes = [];
+        this.carryTexts = [];
+
+        const digitStyle = {
+            fontFamily: 'Courier New, monospace', fontSize: '36px', fontStyle: 'bold', color: '#ffffff',
+        };
+
+        // Plustegn ud for nederste tal.
+        objs.push(this.add.text(x0 - 26, yB, '+', { ...digitStyle, color: '#9aa3c7' }).setOrigin(0.5));
+
+        for (let c = 0; c < nCols; c++) {
+            const p = nCols - 1 - c; // plads fra højre for denne kolonne
+            const x = colX(c);
+
+            // Mente-bokse over det øverste tal (ikke over enerne).
+            if (p >= 1) {
+                const g = this.add.graphics();
+                g.lineStyle(1.5, 0xffffff, 0.35);
+                g.strokeRoundedRect(x - 14, yCarry - 16, 28, 32, 6);
+                const t = this.add.text(x, yCarry, '', {
+                    fontFamily: 'Courier New, monospace', fontSize: '20px', fontStyle: 'bold', color: '#ffd75e',
+                }).setOrigin(0.5);
+                const hit = this.add.rectangle(x, yCarry, 40, 44, 0xffffff, 0.001).setInteractive();
+                hit.on('pointerdown', () => {
+                    if (this.finished) return;
+                    this.carryOn[p] = !this.carryOn[p];
+                    t.setText(this.carryOn[p] ? '1' : '');
+                    sfx.key();
+                });
+                this.carryTexts[p] = t;
+                objs.push(g, t, hit);
+            }
+
+            // Cifre i de to tal, højrestillet.
+            const aDigit = aStr[aStr.length - 1 - p];
+            const bDigit = bStr[bStr.length - 1 - p];
+            if (aDigit !== undefined) objs.push(this.add.text(x, yA, aDigit, digitStyle).setOrigin(0.5));
+            if (bDigit !== undefined) objs.push(this.add.text(x, yB, bDigit, digitStyle).setOrigin(0.5));
+
+            // Svar-bokse under stregen.
+            const boxG = this.add.graphics();
+            const boxText = this.add.text(x, yAns, '', { ...digitStyle, color: '#8be9fd' }).setOrigin(0.5);
+            this.answerBoxes[p] = { g: boxG, text: boxText, x, y: yAns, w: cellW - 2 };
+            objs.push(boxG, boxText);
+        }
+
+        // Stregen under de to tal.
+        const line = this.add.rectangle(w / 2, yLine, totalW + 36, 3, 0xffffff, 0.8);
+        objs.push(line);
+
+        this.colObjects = objs;
+        this.redrawAnswerBoxes();
+    }
+
+    destroyColumnView() {
+        if (this.colObjects) {
+            this.colObjects.forEach(o => o.destroy());
+            this.colObjects = null;
+        }
+        this.answerBoxes = null;
+        this.carryTexts = null;
+    }
+
+    // Tegner svar-boksene; den næste ledige (fra højre) fremhæves.
+    redrawAnswerBoxes() {
+        if (!this.answerBoxes) return;
+        const nextP = this.colDigits.findIndex(d => d === null);
+        for (let p = 0; p < this.nCols; p++) {
+            const box = this.answerBoxes[p];
+            if (!box) continue;
+            const active = p === nextP;
+            box.g.clear();
+            box.g.fillStyle(0x1c2340, 1);
+            box.g.fillRoundedRect(box.x - box.w / 2, box.y - 23, box.w, 46, 8);
+            box.g.lineStyle(active ? 2.5 : 1.5, active ? 0x8be9fd : 0xffffff, active ? 0.9 : 0.3);
+            box.g.strokeRoundedRect(box.x - box.w / 2, box.y - 23, box.w, 46, 8);
+            box.text.setText(this.colDigits[p] === null ? '' : String(this.colDigits[p]));
+        }
+    }
+
+    // ---------- Indtastning ----------
+
+    pressDigit(d) {
+        if (this.columnMode) {
+            const p = this.colDigits.findIndex(v => v === null);
+            if (p === -1) return;
+            this.colDigits[p] = parseInt(d, 10);
+            this.redrawAnswerBoxes();
+            return;
+        }
+        if (this.inputStr.length >= MAX_DIGITS) return;
+        this.inputStr += d;
+        this.updateAnswerText();
+    }
+
+    pressBackspace() {
+        if (this.columnMode) {
+            let last = -1;
+            for (let p = 0; p < this.nCols; p++) if (this.colDigits[p] !== null) last = p;
+            if (last >= 0) {
+                this.colDigits[last] = null;
+                this.redrawAnswerBoxes();
+            }
+            return;
+        }
+        this.inputStr = this.inputStr.slice(0, -1);
+        this.updateAnswerText();
+    }
+
+    currentInputValue() {
+        if (this.columnMode) {
+            let value = 0;
+            let any = false;
+            for (let p = 0; p < this.nCols; p++) {
+                if (this.colDigits[p] !== null) {
+                    value += this.colDigits[p] * Math.pow(10, p);
+                    any = true;
+                }
+            }
+            return any ? value : null;
+        }
+        return this.inputStr.length ? parseInt(this.inputStr, 10) : null;
+    }
+
+    clearInput() {
+        this.inputStr = '';
+        if (this.columnMode) {
+            this.colDigits.fill(null);
+            this.redrawAnswerBoxes();
+        } else {
+            this.updateAnswerText();
+        }
+    }
+
+    updateAnswerText() {
+        this.answerText.setText(this.inputStr.length ? this.inputStr : '· · ·');
+        this.answerText.setColor(this.inputStr.length ? '#8be9fd' : '#454e73');
+    }
+
+    updatePrizeText() {
+        const p = this.currentPrize();
+        this.prizeText.setText(`💎 ${p} ${S.points}`);
+        this.prizeText.setColor(p <= this.problem.basePrize * 0.25 ? '#ff6b6b' : '#ffd75e');
     }
 
     buildKeypad() {
@@ -110,31 +302,13 @@ export class FocusScene extends Phaser.Scene {
         });
     }
 
-    pressDigit(d) {
-        if (this.inputStr.length >= MAX_DIGITS) return;
-        this.inputStr += d;
-        this.updateAnswerText();
-    }
-
-    pressBackspace() {
-        this.inputStr = this.inputStr.slice(0, -1);
-        this.updateAnswerText();
-    }
-
-    updateAnswerText() {
-        this.answerText.setText(this.inputStr.length ? this.inputStr : '· · ·');
-        this.answerText.setColor(this.inputStr.length ? '#8be9fd' : '#454e73');
-    }
-
-    updatePrizeText() {
-        const p = this.currentPrize();
-        this.prizeText.setText(`💎 ${p} ${S.points}`);
-        this.prizeText.setColor(p <= this.problem.basePrize * 0.25 ? '#ff6b6b' : '#ffd75e');
-    }
+    // ---------- Svar ----------
 
     submit() {
-        if (!this.inputStr.length || this.finished) return;
-        if (parseInt(this.inputStr, 10) === this.problem.answer) {
+        if (this.finished) return;
+        const value = this.currentInputValue();
+        if (value === null) return;
+        if (value === this.problem.answer) {
             this.onCorrect();
         } else {
             this.onWrong();
@@ -145,12 +319,11 @@ export class FocusScene extends Phaser.Scene {
         state.stats.wrong++;
         save();
         this.penalty += WRONG_PENALTY;
-        this.inputStr = '';
-        this.updateAnswerText();
+        this.clearInput();
         this.updatePrizeText();
         sfx.wrong();
         this.cameras.main.shake(180, 0.012);
-        this.feedbackText.setText(S.wrong).setColor('#ff6b6b');
+        this.feedbackText.setText(S.wrong).setColor('#ff6b6b').setAlpha(1);
         this.tweens.add({ targets: this.feedbackText, alpha: { from: 1, to: 0 }, delay: 900, duration: 500 });
     }
 
