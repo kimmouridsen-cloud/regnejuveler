@@ -157,6 +157,80 @@
             font-size: 40px; color: #454e73; font-weight: 800;
         }
 
+        /* login / spillervalg */
+        #profile-overlay { z-index: 30; }
+        .profile-box {
+            max-width: 340px;
+            margin: 10vh auto 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .profile-title {
+            font-size: 30px;
+            font-weight: 800;
+            color: #ffd75e;
+            text-align: center;
+            margin-bottom: 6px;
+        }
+        .profile-sub {
+            font-size: 17px;
+            color: #b8c0e0;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .profile-btn {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            padding: 14px 16px;
+            margin-bottom: 10px;
+            background: rgba(255,255,255,0.07);
+            border: 1px solid rgba(255,255,255,0.18);
+            border-radius: 14px;
+            color: #f0eef8;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: left;
+        }
+        .profile-btn:active { background: rgba(255,255,255,0.16); }
+        .profile-meta {
+            font-size: 13px;
+            color: #9aa3c7;
+            font-weight: 400;
+            white-space: nowrap;
+        }
+        .name-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        #name-input {
+            flex: 1;
+            min-width: 0;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.25);
+            background: rgba(0,0,0,0.35);
+            color: #fff;
+            font-size: 17px;
+            font-family: inherit;
+            outline: none;
+        }
+        #name-input:focus { border-color: #8be9fd; }
+        .start-btn {
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 800;
+            padding: 0 22px;
+            cursor: pointer;
+            color: #10142e;
+            background: linear-gradient(180deg, #ffe27a, #f5b940);
+        }
+        .start-btn:active { filter: brightness(1.15); }
+
         /* admire view */
         #admire {
             position: fixed;
@@ -201,6 +275,7 @@
     <div id="game-container"></div>
     <div id="shop-overlay" class="overlay"></div>
     <div id="collection-overlay" class="overlay"></div>
+    <div id="profile-overlay" class="overlay"></div>
     <div id="admire"></div>
     <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
     <script type="module" src="js/main.js"></script>

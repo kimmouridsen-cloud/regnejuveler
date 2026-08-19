@@ -1,8 +1,9 @@
 import { S } from '../strings.js';
-import { state } from '../storage.js';
+import { state, currentProfile } from '../storage.js';
 import { makeButton, addStarField } from '../uiHelpers.js';
 import { openShop } from '../ui/shop.js';
 import { openCollection } from '../ui/collection.js';
+import { openProfilePicker } from '../ui/profile.js';
 
 export class MenuScene extends Phaser.Scene {
     constructor() { super('Menu'); }
@@ -15,6 +16,11 @@ export class MenuScene extends Phaser.Scene {
             this.scale.off('resize', this.buildLayout, this);
             this.layout = null;
         });
+
+        // Login: vælg spiller før der kan spilles.
+        if (!currentProfile()) {
+            openProfilePicker(() => this.refreshBalance());
+        }
     }
 
     buildLayout() {
@@ -58,12 +64,18 @@ export class MenuScene extends Phaser.Scene {
             openCollection(() => this.refreshBalance());
         });
 
-        this.layout = [gemIcon, title, tagline, this.balanceText, playBtn, shopBtn, collBtn];
+        const switchBtn = makeButton(this, cx, yy(242), bw * 0.7, 42 * k, `👤 ${S.switchPlayer}`, () => {
+            openProfilePicker((name) => { if (name) this.refreshBalance(); }, true);
+        }, { fontSize: 15, fill: 0x1c2340, fillDown: 0x2c3352 });
+
+        this.layout = [gemIcon, title, tagline, this.balanceText, playBtn, shopBtn, collBtn, switchBtn];
     }
 
     refreshBalance() {
         if (this.balanceText && this.balanceText.active) {
-            this.balanceText.setText(`💎 ${state.points} ${S.points}`);
+            const name = currentProfile();
+            const balance = `💎 ${state.points} ${S.points}`;
+            this.balanceText.setText(name ? `👤 ${name} · ${balance}` : balance);
         }
     }
 }

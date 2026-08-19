@@ -1,5 +1,5 @@
 import { S } from '../strings.js';
-import { state } from '../storage.js';
+import { state, currentProfile } from '../storage.js';
 import { TIERS, newProblem } from '../problems.js';
 import { makeButton, addStarField, ensureSparkTexture } from '../uiHelpers.js';
 import { sfx } from '../audio.js';
@@ -89,7 +89,8 @@ export class PlayScene extends Phaser.Scene {
     }
 
     refreshHUD() {
-        this.pointsText.setText(`💎 ${state.points}`);
+        const name = currentProfile();
+        this.pointsText.setText(name ? `💎 ${state.points} · ${name}` : `💎 ${state.points}`);
     }
 
     onResize() {
