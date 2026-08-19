@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Regnejuveler</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            position: fixed;
+            background: #0a0e1f;
+            font-family: -apple-system, "Segoe UI", Arial, sans-serif;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        /* ---------- DOM overlays (shop / collection) ---------- */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            display: none;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            background: linear-gradient(180deg, #10142e 0%, #1a1040 60%, #0a0e1f 100%);
+            color: #f0eef8;
+            padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px calc(env(safe-area-inset-bottom, 0px) + 24px);
+        }
+        .overlay.open { display: block; }
+
+        .ov-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 4px;
+        }
+        .ov-title {
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+        }
+        .ov-balance {
+            font-size: 17px;
+            font-weight: 700;
+            color: #ffd75e;
+            white-space: nowrap;
+        }
+        .ov-back {
+            display: block;
+            margin: 10px auto 0;
+            background: rgba(255,255,255,0.10);
+            border: 1px solid rgba(255,255,255,0.25);
+            color: #f0eef8;
+            font-size: 17px;
+            font-weight: 700;
+            padding: 12px 34px;
+            border-radius: 12px;
+            cursor: pointer;
+        }
+        .ov-back:active { background: rgba(255,255,255,0.22); }
+        .ov-sub {
+            color: #9aa3c7;
+            font-size: 13px;
+            margin: 2px 0 14px;
+        }
+
+        .gem-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 12px;
+        }
+        .gem-card {
+            background: rgba(255,255,255,0.055);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 16px;
+            padding: 12px 10px 12px;
+            text-align: center;
+            position: relative;
+        }
+        .gem-card.locked { opacity: 0.55; }
+        .gem-card .gem-svg { width: 88px; height: 88px; margin: 2px auto 6px; }
+        .gem-name { font-size: 15px; font-weight: 700; margin-bottom: 3px; }
+        .gem-fact { font-size: 11px; color: #9aa3c7; min-height: 28px; margin-bottom: 6px; line-height: 1.3; }
+
+        .rarity {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            text-transform: uppercase;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-bottom: 7px;
+        }
+        .r-common     { background: #3a4666; color: #c8d2ee; }
+        .r-uncommon   { background: #1f5c37; color: #9ff0be; }
+        .r-rare       { background: #1d3f76; color: #9ec8ff; }
+        .r-epic       { background: #55247e; color: #dcaeff; }
+        .r-legendary  { background: #7a5410; color: #ffd75e; }
+
+        .buy-btn {
+            width: 100%;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 800;
+            padding: 10px 0;
+            cursor: pointer;
+            color: #10142e;
+            background: linear-gradient(180deg, #ffe27a, #f5b940);
+        }
+        .buy-btn:active { filter: brightness(1.15); }
+        .buy-btn:disabled {
+            background: #2c3352;
+            color: #7d86ab;
+            cursor: default;
+        }
+        .buy-btn.owned {
+            background: #1f5c37;
+            color: #9ff0be;
+        }
+
+        /* collection: mystery slot */
+        .mystery {
+            width: 88px; height: 88px;
+            margin: 2px auto 6px;
+            border-radius: 14px;
+            background: rgba(0,0,0,0.35);
+            border: 1px dashed rgba(255,255,255,0.2);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 40px; color: #454e73; font-weight: 800;
+        }
+
+        /* admire view */
+        #admire {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            background: radial-gradient(ellipse at 50% 35%, #241a52 0%, #0a0e1f 75%);
+            text-align: center;
+            padding: 24px;
+            color: #f0eef8;
+        }
+        #admire.open { display: flex; }
+        #admire .gem-svg {
+            width: min(68vw, 320px);
+            height: min(68vw, 320px);
+            animation: gem-float 5s ease-in-out infinite;
+            filter: drop-shadow(0 0 26px rgba(255,255,255,0.28));
+        }
+        #admire .gem-name { font-size: 28px; }
+        #admire .gem-fact { font-size: 15px; color: #b8c0e0; max-width: 320px; min-height: 0; }
+
+        @keyframes gem-float {
+            0%, 100% { transform: translateY(0) rotate(-3deg) scale(1); }
+            50%      { transform: translateY(-14px) rotate(3deg) scale(1.04); }
+        }
+        @keyframes gem-twinkle {
+            0%, 100% { opacity: 0; transform: scale(0.4); }
+            50%      { opacity: 1; transform: scale(1); }
+        }
+        .sparkle {
+            transform-origin: center;
+            transform-box: fill-box;
+            animation: gem-twinkle 2.2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container"></div>
+    <div id="shop-overlay" class="overlay"></div>
+    <div id="collection-overlay" class="overlay"></div>
+    <div id="admire"></div>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

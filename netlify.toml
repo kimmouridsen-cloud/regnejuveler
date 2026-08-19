@@ -1,0 +1,10 @@
+# Netlify configuration file
+
+[build]
+  # Static site, no build command needed
+  publish = "."
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
