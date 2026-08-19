@@ -39,10 +39,13 @@ export class FocusScene extends Phaser.Scene {
         }).setOrigin(0.5);
         this.updatePrizeText();
 
-        // Selve regnestykket (på én linje).
-        this.problemText = this.add.text(w / 2, h * 0.24, `${this.problem.a} + ${this.problem.b} = ?`, {
+        // Selve regnestykket (på én linje). Skaleres ned hvis det er for bredt.
+        this.problemText = this.add.text(w / 2, h * 0.24, `${this.problem.operands.join(' + ')} = ?`, {
             fontFamily: 'Arial, sans-serif', fontSize: '42px', fontStyle: 'bold', color: '#ffffff',
         }).setOrigin(0.5);
+        if (this.problemText.width > w - 20) {
+            this.problemText.setScale((w - 20) / this.problemText.width);
+        }
 
         // Indtastet svar (på én linje).
         this.answerText = this.add.text(w / 2, h * 0.345, '', {
@@ -105,42 +108,49 @@ export class FocusScene extends Phaser.Scene {
 
     buildColumnView() {
         const { width: w, height: h } = this.scale;
-        const aStr = String(this.problem.a);
-        const bStr = String(this.problem.b);
+        const ops = this.problem.operands.map(String);
+        // Mente kan højst blive antal tal minus 1 (fx 9+9+9 = 27 → mente 2).
+        const maxCarry = ops.length - 1;
         // Én ekstra kolonne til venstre: summen kan få et ciffer mere.
-        const nCols = Math.max(aStr.length, bStr.length) + 1;
+        const nCols = Math.max(...ops.map(s => s.length)) + 1;
         this.nCols = nCols;
         this.colDigits = new Array(nCols).fill(null); // index = plads fra højre (0 = enere)
-        this.carryOn = new Array(nCols).fill(false);
+        this.carryVals = new Array(nCols).fill(0);
 
-        const cellW = Math.min(54, (w - 80) / nCols);
+        // Med tre tal pakkes opstillingen lidt tættere, så alt stadig er over tastaturet.
+        const compact = ops.length > 2;
+        const cellW = Math.min(compact ? 50 : 54, (w - 80) / nCols);
         const gap = 6;
+        const rowGap = compact ? 40 : 46;
+        this.boxH = compact ? 42 : 46;
         const totalW = nCols * cellW + (nCols - 1) * gap;
         const x0 = (w - totalW) / 2;
         const colX = (c) => x0 + c * (cellW + gap) + cellW / 2;
 
-        const yCarry = h * 0.185;
-        const yA = yCarry + 44;
-        const yB = yA + 46;
-        const yLine = yB + 32;
-        const yAns = yLine + 34;
+        const yCarry = h * (compact ? 0.165 : 0.185);
+        const yRow = (i) => yCarry + (compact ? 38 : 44) + i * rowGap;
+        const yLine = yRow(ops.length - 1) + rowGap * 0.7;
+        const yAns = yLine + this.boxH / 2 + 16;
 
         const objs = [];
         this.answerBoxes = [];
-        this.carryTexts = [];
 
         const digitStyle = {
-            fontFamily: 'Courier New, monospace', fontSize: '36px', fontStyle: 'bold', color: '#ffffff',
+            fontFamily: 'Courier New, monospace',
+            fontSize: compact ? '32px' : '36px',
+            fontStyle: 'bold',
+            color: '#ffffff',
         };
 
-        // Plustegn ud for nederste tal.
-        objs.push(this.add.text(x0 - 26, yB, '+', { ...digitStyle, color: '#9aa3c7' }).setOrigin(0.5));
+        // Plustegn ud for det nederste tal.
+        objs.push(this.add.text(x0 - 26, yRow(ops.length - 1), '+', { ...digitStyle, color: '#9aa3c7' }).setOrigin(0.5));
 
         for (let c = 0; c < nCols; c++) {
             const p = nCols - 1 - c; // plads fra højre for denne kolonne
             const x = colX(c);
 
             // Mente-bokse over det øverste tal (ikke over enerne).
+            // Tryk tæller op: tom → 1 → ... → maxCarry → tom.
             if (p >= 1) {
                 const g = this.add.graphics();
                 g.lineStyle(1.5, 0xffffff, 0.35);
@@ -151,19 +161,20 @@ export class FocusScene extends Phaser.Scene {
                 const hit = this.add.rectangle(x, yCarry, 40, 44, 0xffffff, 0.001).setInteractive();
                 hit.on('pointerdown', () => {
                     if (this.finished) return;
-                    this.carryOn[p] = !this.carryOn[p];
-                    t.setText(this.carryOn[p] ? '1' : '');
+                    this.carryVals[p] = (this.carryVals[p] + 1) % (maxCarry + 1);
+                    t.setText(this.carryVals[p] === 0 ? '' : String(this.carryVals[p]));
                     sfx.key();
                 });
-                this.carryTexts[p] = t;
                 objs.push(g, t, hit);
             }
 
-            // Cifre i de to tal, højrestillet.
-            const aDigit = aStr[aStr.length - 1 - p];
-            const bDigit = bStr[bStr.length - 1 - p];
-            if (aDigit !== undefined) objs.push(this.add.text(x, yA, aDigit, digitStyle).setOrigin(0.5));
-            if (bDigit !== undefined) objs.push(this.add.text(x, yB, bDigit, digitStyle).setOrigin(0.5));
+            // Cifre i tallene, højrestillet.
+            for (let i = 0; i < ops.length; i++) {
+                const digit = ops[i][ops[i].length - 1 - p];
+                if (digit !== undefined) {
+                    objs.push(this.add.text(x, yRow(i), digit, digitStyle).setOrigin(0.5));
+                }
+            }
 
             // Svar-bokse under stregen.
             const boxG = this.add.graphics();
@@ -172,7 +183,7 @@ export class FocusScene extends Phaser.Scene {
             objs.push(boxG, boxText);
         }
 
-        // Stregen under de to tal.
+        // Stregen under tallene.
         const line = this.add.rectangle(w / 2, yLine, totalW + 36, 3, 0xffffff, 0.8);
         objs.push(line);
 
@@ -186,22 +197,22 @@ export class FocusScene extends Phaser.Scene {
             this.colObjects = null;
         }
         this.answerBoxes = null;
-        this.carryTexts = null;
     }
 
     // Tegner svar-boksene; den næste ledige (fra højre) fremhæves.
     redrawAnswerBoxes() {
         if (!this.answerBoxes) return;
         const nextP = this.colDigits.findIndex(d => d === null);
+        const bh = this.boxH;
         for (let p = 0; p < this.nCols; p++) {
             const box = this.answerBoxes[p];
             if (!box) continue;
             const active = p === nextP;
             box.g.clear();
             box.g.fillStyle(0x1c2340, 1);
-            box.g.fillRoundedRect(box.x - box.w / 2, box.y - 23, box.w, 46, 8);
+            box.g.fillRoundedRect(box.x - box.w / 2, box.y - bh / 2, box.w, bh, 8);
             box.g.lineStyle(active ? 2.5 : 1.5, active ? 0x8be9fd : 0xffffff, active ? 0.9 : 0.3);
-            box.g.strokeRoundedRect(box.x - box.w / 2, box.y - 23, box.w, 46, 8);
+            box.g.strokeRoundedRect(box.x - box.w / 2, box.y - bh / 2, box.w, bh, 8);
             box.text.setText(this.colDigits[p] === null ? '' : String(this.colDigits[p]));
         }
     }

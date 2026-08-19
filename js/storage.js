@@ -13,7 +13,7 @@ function freshState() {
             totalEarned: 0,
             totalSpent: 0,
             bestPrize: 0,
-            perTier: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+            perTier: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 },
         },
     };
 }

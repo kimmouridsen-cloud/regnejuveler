@@ -11,7 +11,8 @@ Løs plus-stykker, tjen point, og brug dem i butikken på 24 forskellige ædelst
 - Tryk på en boble for at afsløre stykket. Fra det øjeblik falder præmien med **1 point i sekundet**, så regn hurtigt.
 - Forkert svar koster 2 point ekstra — men du må prøve igen.
 - Trykker du "Tilbage", popper boblen uden gevinst (så man ikke kan smugkigge og regne i fred).
-- Jo sværere stykke (flere cifre, flere menter), jo større præmie: fra ~10 point op til ~75.
+- Jo sværere stykke (flere cifre, flere tal, flere menter), jo større præmie: fra ~10 point op til ~100.
+- De sværeste bobler gemmer på stykker med **tre tal** (fx 236 + 485 + 193).
 
 ## Teknik
 
