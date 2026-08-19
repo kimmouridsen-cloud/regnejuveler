@@ -119,13 +119,12 @@ export class FocusScene extends Phaser.Scene {
     buildColumnView() {
         const { width: w, height: h } = this.scale;
         const ops = this.problem.operands.map(String);
-        // Mente kan højst blive antal tal minus 1 (fx 9+9+9 = 27 → mente 2).
-        const maxCarry = ops.length - 1;
         // Én ekstra kolonne til venstre: summen kan få et ciffer mere.
         const nCols = Math.max(...ops.map(s => s.length)) + 1;
         this.nCols = nCols;
-        this.colDigits = new Array(nCols).fill(null); // index = plads fra højre (0 = enere)
-        this.carryVals = new Array(nCols).fill(0);
+        this.colDigits = new Array(nCols).fill(null);   // index = plads fra højre (0 = enere)
+        this.carryDigits = new Array(nCols).fill(null); // mente-noter over det øverste tal
+        this.selected = { type: 'ans', p: 0 };          // markeret boks: start ved enerne
 
         // Med tre tal pakkes opstillingen lidt tættere, så alt stadig er over tastaturet.
         const compact = ops.length > 2;
@@ -144,6 +143,7 @@ export class FocusScene extends Phaser.Scene {
 
         const objs = [];
         this.answerBoxes = [];
+        this.carryBoxes = [];
 
         const digitStyle = {
             fontFamily: 'Courier New, monospace',
@@ -155,26 +155,27 @@ export class FocusScene extends Phaser.Scene {
         // Plustegn ud for det nederste tal.
         objs.push(this.add.text(x0 - 26, yRow(ops.length - 1), '+', { ...digitStyle, color: '#9aa3c7' }).setOrigin(0.5));
 
+        const select = (type, p) => {
+            if (this.finished) return;
+            this.selected = { type, p };
+            sfx.key();
+            this.redrawBoxes();
+        };
+
         for (let c = 0; c < nCols; c++) {
             const p = nCols - 1 - c; // plads fra højre for denne kolonne
             const x = colX(c);
 
             // Mente-bokse over det øverste tal (ikke over enerne).
-            // Tryk tæller op: tom → 1 → ... → maxCarry → tom.
+            // Tryk markerer boksen; tal tastes med tastaturet nedenunder.
             if (p >= 1) {
                 const g = this.add.graphics();
-                g.lineStyle(1.5, 0xffffff, 0.35);
-                g.strokeRoundedRect(x - 14, yCarry - 16, 28, 32, 6);
                 const t = this.add.text(x, yCarry, '', {
                     fontFamily: 'Courier New, monospace', fontSize: '20px', fontStyle: 'bold', color: '#ffd75e',
                 }).setOrigin(0.5);
-                const hit = this.add.rectangle(x, yCarry, 40, 44, 0xffffff, 0.001).setInteractive();
-                hit.on('pointerdown', () => {
-                    if (this.finished) return;
-                    this.carryVals[p] = (this.carryVals[p] + 1) % (maxCarry + 1);
-                    t.setText(this.carryVals[p] === 0 ? '' : String(this.carryVals[p]));
-                    sfx.key();
-                });
+                const hit = this.add.rectangle(x, yCarry, 44, 46, 0xffffff, 0.001).setInteractive();
+                hit.on('pointerdown', () => select('carry', p));
+                this.carryBoxes[p] = { g, text: t, x, y: yCarry };
                 objs.push(g, t, hit);
             }
 
@@ -186,11 +187,13 @@ export class FocusScene extends Phaser.Scene {
                 }
             }
 
-            // Svar-bokse under stregen.
+            // Svar-bokse under stregen. Tryk markerer boksen.
             const boxG = this.add.graphics();
             const boxText = this.add.text(x, yAns, '', { ...digitStyle, color: '#8be9fd' }).setOrigin(0.5);
+            const boxHit = this.add.rectangle(x, yAns, cellW + gap, this.boxH + 10, 0xffffff, 0.001).setInteractive();
+            boxHit.on('pointerdown', () => select('ans', p));
             this.answerBoxes[p] = { g: boxG, text: boxText, x, y: yAns, w: cellW - 2 };
-            objs.push(boxG, boxText);
+            objs.push(boxG, boxText, boxHit);
         }
 
         // Stregen under tallene.
@@ -198,7 +201,7 @@ export class FocusScene extends Phaser.Scene {
         objs.push(line);
 
         this.colObjects = objs;
-        this.redrawAnswerBoxes();
+        this.redrawBoxes();
     }
 
     destroyColumnView() {
@@ -207,23 +210,38 @@ export class FocusScene extends Phaser.Scene {
             this.colObjects = null;
         }
         this.answerBoxes = null;
+        this.carryBoxes = null;
+        this.selected = null;
     }
 
-    // Tegner svar-boksene; den næste ledige (fra højre) fremhæves.
-    redrawAnswerBoxes() {
+    // Tegner alle bokse; den markerede fremhæves.
+    redrawBoxes() {
         if (!this.answerBoxes) return;
-        const nextP = this.colDigits.findIndex(d => d === null);
+        const sel = this.selected;
         const bh = this.boxH;
         for (let p = 0; p < this.nCols; p++) {
             const box = this.answerBoxes[p];
-            if (!box) continue;
-            const active = p === nextP;
-            box.g.clear();
-            box.g.fillStyle(0x1c2340, 1);
-            box.g.fillRoundedRect(box.x - box.w / 2, box.y - bh / 2, box.w, bh, 8);
-            box.g.lineStyle(active ? 2.5 : 1.5, active ? 0x8be9fd : 0xffffff, active ? 0.9 : 0.3);
-            box.g.strokeRoundedRect(box.x - box.w / 2, box.y - bh / 2, box.w, bh, 8);
-            box.text.setText(this.colDigits[p] === null ? '' : String(this.colDigits[p]));
+            if (box) {
+                const active = sel && sel.type === 'ans' && sel.p === p;
+                box.g.clear();
+                box.g.fillStyle(active ? 0x233054 : 0x1c2340, 1);
+                box.g.fillRoundedRect(box.x - box.w / 2, box.y - bh / 2, box.w, bh, 8);
+                box.g.lineStyle(active ? 2.5 : 1.5, active ? 0x8be9fd : 0xffffff, active ? 0.9 : 0.3);
+                box.g.strokeRoundedRect(box.x - box.w / 2, box.y - bh / 2, box.w, bh, 8);
+                box.text.setText(this.colDigits[p] === null ? '' : String(this.colDigits[p]));
+            }
+            const cb = this.carryBoxes[p];
+            if (cb) {
+                const active = sel && sel.type === 'carry' && sel.p === p;
+                cb.g.clear();
+                if (active) {
+                    cb.g.fillStyle(0x233054, 1);
+                    cb.g.fillRoundedRect(cb.x - 14, cb.y - 16, 28, 32, 6);
+                }
+                cb.g.lineStyle(active ? 2.5 : 1.5, active ? 0x8be9fd : 0xffffff, active ? 0.9 : 0.35);
+                cb.g.strokeRoundedRect(cb.x - 14, cb.y - 16, 28, 32, 6);
+                cb.text.setText(this.carryDigits[p] === null ? '' : String(this.carryDigits[p]));
+            }
         }
     }
 
@@ -231,10 +249,16 @@ export class FocusScene extends Phaser.Scene {
 
     pressDigit(d) {
         if (this.columnMode) {
-            const p = this.colDigits.findIndex(v => v === null);
-            if (p === -1) return;
-            this.colDigits[p] = parseInt(d, 10);
-            this.redrawAnswerBoxes();
+            const sel = this.selected || { type: 'ans', p: 0 };
+            if (sel.type === 'carry') {
+                // Menten skrives i den markerede boks; markeringen bliver stående.
+                this.carryDigits[sel.p] = parseInt(d, 10);
+            } else {
+                this.colDigits[sel.p] = parseInt(d, 10);
+                // Gå videre til næste kolonne mod venstre (som når man regner).
+                if (sel.p < this.nCols - 1) this.selected = { type: 'ans', p: sel.p + 1 };
+            }
+            this.redrawBoxes();
             return;
         }
         if (this.inputStr.length >= MAX_DIGITS) return;
@@ -244,12 +268,18 @@ export class FocusScene extends Phaser.Scene {
 
     pressBackspace() {
         if (this.columnMode) {
-            let last = -1;
-            for (let p = 0; p < this.nCols; p++) if (this.colDigits[p] !== null) last = p;
-            if (last >= 0) {
-                this.colDigits[last] = null;
-                this.redrawAnswerBoxes();
+            const sel = this.selected;
+            if (!sel) return;
+            if (sel.type === 'carry') {
+                this.carryDigits[sel.p] = null;
+            } else if (this.colDigits[sel.p] !== null) {
+                this.colDigits[sel.p] = null;
+            } else if (sel.p > 0) {
+                // Tom boks: hop en kolonne til højre og slet der.
+                this.selected = { type: 'ans', p: sel.p - 1 };
+                this.colDigits[sel.p - 1] = null;
             }
+            this.redrawBoxes();
             return;
         }
         this.inputStr = this.inputStr.slice(0, -1);
@@ -275,7 +305,8 @@ export class FocusScene extends Phaser.Scene {
         this.inputStr = '';
         if (this.columnMode) {
             this.colDigits.fill(null);
-            this.redrawAnswerBoxes();
+            this.selected = { type: 'ans', p: 0 };
+            this.redrawBoxes();
         } else {
             this.updateAnswerText();
         }
