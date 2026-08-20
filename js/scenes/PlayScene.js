@@ -225,7 +225,7 @@ export class PlayScene extends Phaser.Scene {
         if (this.roundOver) return;
         this.roundOver = true;
         this.updateTimer();
-        sfx.pop();
+        sfx.fanfare();
 
         for (const b of this.bubbles) {
             b.sprite.disableInteractive();

@@ -354,7 +354,7 @@ export class TutorialScene extends Phaser.Scene {
         this.narrText.setText(S.tutDone);
         this.continueBtn.setVisible(false);
         if (this.pulse) { this.tweens.killTweensOf(this.pulse); this.pulse.destroy(); this.pulse = null; }
-        sfx.buy();
+        sfx.fanfare();
         this.add.particles(w / 2, h * 0.4, 'spark', {
             speed: { min: 90, max: 260 }, lifespan: 900, scale: { start: 1.2, end: 0 },
             quantity: 40, emitting: false, tint: [0xffd75e, 0x8be9fd, 0xb06cf0],

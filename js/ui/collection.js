@@ -69,7 +69,7 @@ function render(onClose) {
 }
 
 function openAdmire(gem) {
-    sfx.tap();
+    sfx.gem();
     const a = admireEl();
     // SVG'en vises med det samme; 3D-stenen tager over, når three.js er klar.
     a.innerHTML = `
