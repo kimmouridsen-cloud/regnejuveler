@@ -8,7 +8,7 @@ Løs plus-stykker, tjen point, og brug dem i butikken på 24 forskellige ædelst
 ## Sådan spilles
 
 - På spillebanen svæver 6 bobler rundt. Hver boble viser kun sin **præmie** — ikke regnestykket!
-- Tryk på en boble for at afsløre stykket. Fra det øjeblik falder præmien med **1 point i sekundet**, så regn hurtigt.
+- Tryk på en boble for at afsløre stykket. Fra det øjeblik falder præmien med **1 point hvert 3. sekund**, så regn koncentreret.
 - Forkert svar koster 2 point ekstra — men du må prøve igen.
 - Trykker du "Tilbage", popper boblen uden gevinst (så man ikke kan smugkigge og regne i fred).
 - Jo sværere stykke (flere cifre, flere tal, flere menter), jo større præmie: fra ~10 point op til ~100.

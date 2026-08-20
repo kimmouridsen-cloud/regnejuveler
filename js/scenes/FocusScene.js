@@ -76,9 +76,10 @@ export class FocusScene extends Phaser.Scene {
 
         this.buildKeypad();
 
-        // Nedtælling: 1 point pr. sekund fra det øjeblik stykket vises.
+        // Nedtælling: 1 point hvert 3. sekund fra det øjeblik stykket vises,
+        // så der er ro til at regne ordentligt.
         this.decayTimer = this.time.addEvent({
-            delay: 1000,
+            delay: 3000,
             loop: true,
             callback: () => {
                 this.elapsed++;
