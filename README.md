@@ -44,7 +44,7 @@ js/problems.js      – sværhedsgrader, generering af stykker, præmier
 js/gems.js          – kataloget over 24 ædelsten
 js/gemRenderer.js   – procedural SVG-rendering af stenene
 js/storage.js       – gemt tilstand (localStorage, versioneret)
-js/audio.js         – lydeffekter via Web Audio (ingen lydfiler)
+js/audio.js         – lydeffekter: rigtige klip (sounds/) + synth-fallback
 js/scenes/          – Menu, Play (svævende bobler), Focus (svar-skærm)
 js/ui/              – butik og samling som DOM-overlays
 ```
