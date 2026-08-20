@@ -48,3 +48,7 @@ js/audio.js         – lydeffekter via Web Audio (ingen lydfiler)
 js/scenes/          – Menu, Play (svævende bobler), Focus (svar-skærm)
 js/ui/              – butik og samling som DOM-overlays
 ```
+
+## Lyd
+
+Lydeffekter fra [Kenney.nl](https://kenney.nl) (Interface Sounds, Digital Audio, Music Jingles) – CC0-licens. Hvis lydfilerne ikke kan hentes, falder spillet tilbage på syntetiserede lyde.

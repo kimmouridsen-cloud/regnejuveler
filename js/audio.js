@@ -1,10 +1,53 @@
-// Lydeffekter uden lydfiler – men med rigtig lyddesign:
-// lagdelte oscillatorer, filtreret støj, envelopes og en lille genereret
-// rumklang, samlet bag en kompressor så intet klipper.
+// Lydeffekter: rigtige lydklip (Kenney.nl, CC0) afspillet gennem en lille
+// mixer med genereret rumklang og kompressor. Mens klippene henter – eller
+// hvis de fejler – falder vi tilbage på syntetiserede lyde, så der altid
+// er lyd, også offline.
 let ctx = null;
 let master = null;
 let reverb = null;
 let reverbWet = null;
+
+const SAMPLES = {
+    tap:     { url: 'sounds/tap.m4a',     gain: 0.8 },
+    key:     { url: 'sounds/key.m4a',     gain: 0.7 },
+    tick:    { url: 'sounds/tick.m4a',    gain: 0.5 },
+    pop:     { url: 'sounds/pop.m4a',     gain: 0.8 },
+    correct: { url: 'sounds/correct.m4a', gain: 0.9, wet: 0.25 },
+    wrong:   { url: 'sounds/wrong.m4a',   gain: 0.7 },
+    buy:     { url: 'sounds/buy.m4a',     gain: 0.8, wet: 0.2 },
+    gem:     { url: 'sounds/gem.m4a',     gain: 0.9, wet: 0.7 },
+    fanfare: { url: 'sounds/fanfare.m4a', gain: 0.9, wet: 0.15 },
+};
+const buffers = {};
+let samplesRequested = false;
+
+function loadSamples() {
+    if (samplesRequested || !ctx) return;
+    samplesRequested = true;
+    for (const [name, s] of Object.entries(SAMPLES)) {
+        fetch(s.url)
+            .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+            .then(ab => ctx.decodeAudioData(ab))
+            .then(buf => { buffers[name] = buf; })
+            .catch(() => { /* fallback-synth tager over */ });
+    }
+}
+
+// Afspil et lydklip; returnerer false hvis det (endnu) ikke er hentet.
+function playSample(name) {
+    const buf = buffers[name];
+    if (!buf) return false;
+    const c = ac();
+    if (!c) return false;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const g = c.createGain();
+    g.gain.value = SAMPLES[name].gain;
+    src.connect(g);
+    route(g, SAMPLES[name].wet || 0);
+    src.start();
+    return true;
+}
 
 function ac() {
     if (!ctx) {
@@ -40,8 +83,12 @@ function ac() {
         } catch (e) { reverb = null; }
     }
     if (ctx.state === 'suspended') ctx.resume();
+    loadSamples();
     return ctx;
 }
+
+// Begynd at hente lydklip med det samme (konteksten må gerne være suspenderet).
+try { ac(); } catch (e) { /* ingen lyd her */ }
 
 // Send et signal til både master (tør) og evt. rumklang (våd).
 function route(node, wet) {
@@ -114,6 +161,7 @@ export const sfx = {
     // Vandagtigt "blup", når en boble vælges.
     tap() {
         safely(() => {
+            if (playSample('tap')) return;
             voice({ freq: 300, endFreq: 540, type: 'sine', dur: 0.1, peak: 0.16, wet: 0.1 });
             noise({ type: 'lowpass', freq: 900, dur: 0.05, peak: 0.05 });
         });
@@ -121,6 +169,7 @@ export const sfx = {
     // Blødt klik til tastaturet.
     key() {
         safely(() => {
+            if (playSample('key')) return;
             noise({ type: 'bandpass', freq: 1900, q: 5, dur: 0.03, peak: 0.09 });
             voice({ freq: 720, type: 'sine', dur: 0.03, peak: 0.04 });
         });
@@ -128,12 +177,14 @@ export const sfx = {
     // Dæmpet træklods-tik til nedtælling.
     tick() {
         safely(() => {
+            if (playSample('tick')) return;
             noise({ type: 'bandpass', freq: 1100, q: 8, dur: 0.025, peak: 0.06 });
         });
     },
     // Glasklokke-arpeggio ved rigtigt svar.
     correct() {
         safely(() => {
+            if (playSample('correct')) return;
             chime(523, { delay: 0 });
             chime(659, { delay: 0.09 });
             chime(784, { delay: 0.18 });
@@ -144,6 +195,7 @@ export const sfx = {
     // Blødt, venligt "womp" ved forkert svar – ikke skræmmende.
     wrong() {
         safely(() => {
+            if (playSample('wrong')) return;
             voice({ freq: 200, endFreq: 130, type: 'triangle', dur: 0.28, peak: 0.13, wet: 0.05 });
             voice({ freq: 100, type: 'sine', dur: 0.24, peak: 0.09 });
             noise({ type: 'lowpass', freq: 300, dur: 0.15, peak: 0.06 });
@@ -152,6 +204,7 @@ export const sfx = {
     // Krystal-"cha-ching" når man køber en ædelsten.
     buy() {
         safely(() => {
+            if (playSample('buy')) return;
             chime(1319, { delay: 0, dur: 0.4 });
             chime(1760, { delay: 0.1, dur: 0.7, peak: 0.14 });
             [1047, 1319, 1568, 2093].forEach((f, i) => {
@@ -163,6 +216,7 @@ export const sfx = {
     // Boble der brister.
     pop() {
         safely(() => {
+            if (playSample('pop')) return;
             noise({ type: 'bandpass', freq: 900, endFreq: 300, q: 2, dur: 0.12, peak: 0.2 });
             voice({ freq: 550, endFreq: 160, type: 'sine', dur: 0.1, peak: 0.16 });
             noise({ type: 'highpass', freq: 3000, dur: 0.02, peak: 0.1 });
@@ -171,6 +225,7 @@ export const sfx = {
     // Lille fanfare til rundens afslutning og færdig tutorial.
     fanfare() {
         safely(() => {
+            if (playSample('fanfare')) return;
             const melody = [523, 659, 784, 1047];
             melody.forEach((f, i) => {
                 voice({ freq: f, type: 'triangle', delay: i * 0.14, dur: i === melody.length - 1 ? 0.7 : 0.16, peak: 0.13, wet: 0.25 });
@@ -184,6 +239,7 @@ export const sfx = {
     // Dyb glasklang, når man beundrer en ædelsten.
     gem() {
         safely(() => {
+            if (playSample('gem')) return;
             chime(880, { dur: 1.1, peak: 0.12, wet: 0.55 });
             noise({ type: 'highpass', freq: 7000, delay: 0.05, dur: 0.4, peak: 0.02, wet: 0.5 });
         });
