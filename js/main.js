@@ -1,6 +1,7 @@
 import { MenuScene } from './scenes/MenuScene.js';
 import { PlayScene } from './scenes/PlayScene.js';
 import { FocusScene } from './scenes/FocusScene.js';
+import { TutorialScene } from './scenes/TutorialScene.js';
 
 const config = {
     type: Phaser.AUTO,
@@ -16,7 +17,7 @@ const config = {
         default: 'arcade',
         arcade: { gravity: { x: 0, y: 0 }, debug: false },
     },
-    scene: [MenuScene, PlayScene, FocusScene],
+    scene: [MenuScene, PlayScene, FocusScene, TutorialScene],
 };
 
 window.game = new Phaser.Game(config);

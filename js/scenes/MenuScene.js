@@ -64,11 +64,15 @@ export class MenuScene extends Phaser.Scene {
             openCollection(() => this.refreshBalance());
         });
 
-        const switchBtn = makeButton(this, cx, yy(242), bw * 0.7, 42 * k, `👤 ${S.switchPlayer}`, () => {
+        const tutBtn = makeButton(this, cx, yy(244), bw, 54 * k, `📖 ${S.tutorial}`, () => {
+            this.scene.start('Tutorial');
+        });
+
+        const switchBtn = makeButton(this, cx, yy(312), bw * 0.7, 42 * k, `👤 ${S.switchPlayer}`, () => {
             openProfilePicker((name) => { if (name) this.refreshBalance(); }, true);
         }, { fontSize: 15, fill: 0x1c2340, fillDown: 0x2c3352 });
 
-        this.layout = [gemIcon, title, tagline, this.balanceText, playBtn, shopBtn, collBtn, switchBtn];
+        this.layout = [gemIcon, title, tagline, this.balanceText, playBtn, shopBtn, collBtn, tutBtn, switchBtn];
     }
 
     refreshBalance() {
