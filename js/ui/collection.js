@@ -51,6 +51,7 @@ function render(onClose) {
 
     overlay.innerHTML = `
         <div class="ov-header">
+            <button class="ov-back-top" data-close="1">‹ ${S.back}</button>
             <div class="ov-title">💎 ${S.collection}</div>
             <div class="ov-balance">${S.ownedCount(ownedCount, GEMS.length)}</div>
         </div>
@@ -59,7 +60,7 @@ function render(onClose) {
         <button class="ov-back" data-close="1">‹ ${S.back}</button>
     `;
 
-    overlay.querySelector('[data-close]').onclick = () => closeCollection(onClose);
+    overlay.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => closeCollection(onClose); });
     overlay.querySelectorAll('[data-admire]').forEach(card => {
         card.onclick = () => {
             const gem = GEMS.find(g => g.id === card.dataset.admire);
@@ -73,6 +74,7 @@ function openAdmire(gem) {
     const a = admireEl();
     // SVG'en vises med det samme; 3D-stenen tager over, når three.js er klar.
     a.innerHTML = `
+        <button class="ov-back-top" data-close="1">‹ ${S.back}</button>
         <div class="gem3d">${renderGemSVG(gem, 320)}</div>
         <div class="gem-name">${gem.name}</div>
         <span class="rarity r-${gem.rarity}">${S.rarities[gem.rarity]}</span>
@@ -85,5 +87,5 @@ function openAdmire(gem) {
     mountGem3D(mount, gem)
         .then(handle => { gem3dHandle = handle; })
         .catch(() => { /* ingen WebGL eller CDN nede: SVG'en bliver stående */ });
-    a.querySelector('[data-close]').onclick = closeAdmire;
+    a.querySelectorAll('[data-close]').forEach(b => { b.onclick = closeAdmire; });
 }

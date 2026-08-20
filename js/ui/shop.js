@@ -44,6 +44,7 @@ function render(onClose) {
 
     overlay.innerHTML = `
         <div class="ov-header">
+            <button class="ov-back-top" data-close="1">‹ ${S.back}</button>
             <div class="ov-title">🛒 ${S.shop}</div>
             <div class="ov-balance">💎 ${state.points} ${S.points}</div>
         </div>
@@ -52,7 +53,7 @@ function render(onClose) {
         <button class="ov-back" data-close="1">‹ ${S.back}</button>
     `;
 
-    overlay.querySelector('[data-close]').onclick = () => closeShop(onClose);
+    overlay.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => closeShop(onClose); });
     overlay.querySelectorAll('[data-buy]').forEach(btn => {
         btn.onclick = () => {
             const gem = GEMS.find(g => g.id === btn.dataset.buy);

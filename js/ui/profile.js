@@ -17,6 +17,7 @@ export function openProfilePicker(onSelected, allowCancel = false) {
         </button>`).join('');
 
     overlay.innerHTML = `
+        ${allowCancel ? `<button class="ov-back-top" data-close="1">‹ ${S.back}</button>` : ''}
         <div class="profile-box">
             <div class="profile-title">💎 ${'Regnejuveler'}</div>
             <div class="profile-sub">${S.whoPlays}</div>
@@ -51,14 +52,13 @@ export function openProfilePicker(onSelected, allowCancel = false) {
         ev.stopPropagation(); // spillets tastatur-genveje skal ikke reagere her
     });
 
-    const closeBtn = overlay.querySelector('[data-close]');
-    if (closeBtn) {
-        closeBtn.onclick = () => {
+    overlay.querySelectorAll('[data-close]').forEach(btn => {
+        btn.onclick = () => {
             overlay.classList.remove('open');
             overlay.innerHTML = '';
             onSelected(null);
         };
-    }
+    });
 }
 
 function escapeHtml(s) {
