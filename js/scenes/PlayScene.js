@@ -234,6 +234,16 @@ export class PlayScene extends Phaser.Scene {
 
         const { width: w, height: h } = this.scale;
         this.add.rectangle(w / 2, h / 2, w * 2, h * 2, 0x0a0e1f, 0.85).setDepth(20).setInteractive();
+        // Konfetti: tiden der er gået, fejres – den stopper ikke bare.
+        this.add.particles(w / 2, h * 0.28, 'spark', {
+            speed: { min: 100, max: 300 },
+            lifespan: 1100,
+            scale: { start: 1.3, end: 0 },
+            gravityY: 220,
+            quantity: 50,
+            emitting: false,
+            tint: [0xffd75e, 0x8be9fd, 0xb06cf0, 0x3ecf8e],
+        }).setDepth(22).explode(50);
         this.add.text(w / 2, h * 0.30, `⏱ ${S.timeUp}`, {
             fontFamily: 'Arial, sans-serif', fontSize: '32px', fontStyle: 'bold',
             color: '#ffd75e', stroke: '#4a3200', strokeThickness: 4,
